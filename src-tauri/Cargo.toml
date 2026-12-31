@@ -1,6 +1,6 @@
 [package]
 name = "git-code-desk"
-version = "0.1.0"
+version = "0.1.1"
 description = "Lightweight AI coding companion with Git, Code Preview, and Terminal"
 edition = "2021"
 
