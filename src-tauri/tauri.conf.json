@@ -13,6 +13,8 @@
     "windows": [
       {
         "title": "GitCodeDesk",
+        "backgroundColor": "#0b0b0d",
+        "visible": false,
         "width": 1400,
         "height": 880,
         "minWidth": 900,

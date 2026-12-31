@@ -21,28 +21,39 @@ struct AppState {
 }
 
 #[tauri::command]
-fn fs_list_dir(root: String, rel_path: String, depth: u32) -> Result<Vec<fs_service::FileNode>, String> {
-    fs_service::list_dir(&root, &rel_path, depth)
+async fn fs_list_dir(root: String, rel_path: String, depth: u32) -> Result<Vec<fs_service::FileNode>, String> {
+    tokio::task::spawn_blocking(move || fs_service::list_dir(&root, &rel_path, depth))
+        .await
+        .map_err(|e| format!("读取目录任务失败: {e}"))?
 }
 #[tauri::command]
-fn fs_read_file(root: String, rel_path: String) -> Result<fs_service::FileReadResult, String> {
-    fs_service::read_file(&root, &rel_path)
+async fn fs_read_file(root: String, rel_path: String) -> Result<fs_service::FileReadResult, String> {
+    tokio::task::spawn_blocking(move || fs_service::read_file(&root, &rel_path))
+        .await
+        .map_err(|e| format!("读取文件任务失败: {e}"))?
 }
 #[tauri::command]
 fn fs_write_file(root: String, rel_path: String, content: String) -> Result<(), String> {
     fs_service::write_file(&root, &rel_path, &content)
 }
 #[tauri::command]
-fn git_discover_repos(root: String, max_depth: u32) -> Result<Vec<fs_service::DiscoveredRepo>, String> {
-    fs_service::discover_git_repos(&root, max_depth)
+async fn git_discover_repos(root: String, max_depth: u32) -> Result<Vec<fs_service::DiscoveredRepo>, String> {
+    tokio::task::spawn_blocking(move || fs_service::discover_git_repos(&root, max_depth))
+        .await
+        .map_err(|e| format!("扫描仓库任务失败: {e}"))?
 }
 #[tauri::command]
 fn fs_reveal_in_explorer(path: String) -> Result<(), String> {
     fs_service::reveal_in_explorer(&path)
 }
 #[tauri::command]
-fn watch_start(app: AppHandle, state: State<'_, AppState>, repo_id: String, root: String) -> Result<(), String> {
-    state.watcher.start(app, repo_id, root)
+async fn watch_start(app: AppHandle, state: State<'_, AppState>, repo_id: String, root: String) -> Result<(), String> {
+    let app_c = app.clone();
+    let id_c = repo_id.clone();
+    let root_c = root.clone();
+    // Run recursive watcher registration off the main thread so startup never stalls.
+    let _ = state.watcher.start_async(app_c, id_c, root_c);
+    Ok(())
 }
 #[tauri::command]
 fn watch_stop(state: State<'_, AppState>, repo_id: String) {
@@ -162,6 +173,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState { git_queue: RepoGitQueue::new(4), pty: PtyManager::new(), watcher: WatcherManager::new() })
+        .setup(|app| {
+            // Safety fallback: ensure main window always becomes visible even if JS errors.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                if let Some(win) = handle.get_webview_window("main") {
+                    let _ = win.show();
+                }
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             fs_list_dir, fs_read_file, fs_write_file, fs_reveal_in_explorer, git_discover_repos,
             watch_start, watch_stop, watch_set_active,

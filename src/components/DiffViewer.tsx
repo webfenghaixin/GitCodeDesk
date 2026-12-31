@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
@@ -8,9 +8,11 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { Columns2, Rows2, Save, GitCommit } from "lucide-react";
 import type { GitBlameInfo } from "../types";
 import { api } from "../lib/ipc";
-import { languageExtension } from "../lib/lang";
+import { loadLanguageExtension } from "../lib/lang";
 import { blameField, formatBlameInline, formatBlameTime, setBlameEffect } from "../lib/blameExt";
 import { useAppStore } from "../store/useAppStore";
+
+const langCompartment = new Compartment();
 
 interface Props {
   tabId: string;
@@ -70,7 +72,7 @@ export function DiffViewer({
     const commonExts = [
       lineNumbers(),
       highlightActiveLine(),
-      ...languageExtension(filePath),
+      langCompartment.of([]),
       ...(theme === "dark" ? [oneDark] : []),
       EditorView.theme({
         "&": { height: "100%", fontSize: `${fontSize}px` },
@@ -101,6 +103,12 @@ export function DiffViewer({
         highlightChanges: true,
         collapseUnchanged: { margin: 4, minSize: 6 },
       });
+      loadLanguageExtension(filePath).then((ext) => {
+        if (!disposed && ext.length > 0) {
+          mv.a.dispatch({ effects: langCompartment.reconfigure(ext) });
+          mv.b.dispatch({ effects: langCompartment.reconfigure(ext) });
+        }
+      }).catch(() => {});
       return () => { disposed = true; if (blameTimer) window.clearTimeout(blameTimer); mv.destroy(); };
     }
     const ev = new EditorView({
@@ -113,6 +121,11 @@ export function DiffViewer({
         ],
       }),
     });
+    loadLanguageExtension(filePath).then((ext) => {
+      if (!disposed && ext.length > 0) {
+        ev.dispatch({ effects: langCompartment.reconfigure(ext) });
+      }
+    }).catch(() => {});
     return () => { disposed = true; if (blameTimer) window.clearTimeout(blameTimer); ev.destroy(); };
   }, [tabId, gitRoot, filePath, original, mode, theme, fontSize, editable]);
 

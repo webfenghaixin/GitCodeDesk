@@ -25,14 +25,14 @@ fn should_skip(path: &Path) -> bool {
 }
 
 pub struct WatcherManager {
-    watchers: Mutex<HashMap<String, RecommendedWatcher>>,
+    watchers: Arc<Mutex<HashMap<String, RecommendedWatcher>>>,
     active_repo: Arc<Mutex<Option<String>>>,
 }
 
 impl WatcherManager {
     pub fn new() -> Self {
         Self {
-            watchers: Mutex::new(HashMap::new()),
+            watchers: Arc::new(Mutex::new(HashMap::new())),
             active_repo: Arc::new(Mutex::new(None)),
         }
     }
@@ -43,12 +43,28 @@ impl WatcherManager {
         }
     }
 
-    pub fn start(&self, app: AppHandle, repo_id: String, root: String) -> Result<(), String> {
-        let mut map = self.watchers.lock().map_err(|_| "watcher lock failed")?;
-        if map.contains_key(&repo_id) {
-            return Ok(());
-        }
+    pub fn start_async(&self, app: AppHandle, repo_id: String, root: String) -> Result<(), String> {
+        let watchers_ref = self.watchers.clone();
         let active_ref = self.active_repo.clone();
+        std::thread::spawn(move || {
+            let _ = Self::start_inner(watchers_ref, active_ref, app, repo_id, root);
+        });
+        Ok(())
+    }
+
+    fn start_inner(
+        watchers: Arc<Mutex<HashMap<String, RecommendedWatcher>>>,
+        active_ref: Arc<Mutex<Option<String>>>,
+        app: AppHandle,
+        repo_id: String,
+        root: String,
+    ) -> Result<(), String> {
+        {
+            let map = watchers.lock().map_err(|_| "watcher lock failed")?;
+            if map.contains_key(&repo_id) {
+                return Ok(());
+            }
+        }
         let rid = repo_id.clone();
         let mut watcher = RecommendedWatcher::new(
             move |res: notify::Result<Event>| {
@@ -74,6 +90,7 @@ impl WatcherManager {
         watcher
             .watch(Path::new(&root), RecursiveMode::Recursive)
             .map_err(|e| format!("监听目录失败: {e}"))?;
+        let mut map = watchers.lock().map_err(|_| "watcher lock failed")?;
         map.insert(repo_id, watcher);
         Ok(())
     }

@@ -1,59 +1,66 @@
 import type { Extension } from "@codemirror/state";
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { rust } from "@codemirror/lang-rust";
-import { python } from "@codemirror/lang-python";
-import { markdown } from "@codemirror/lang-markdown";
-import { html } from "@codemirror/lang-html";
-import { css } from "@codemirror/lang-css";
-import { cpp } from "@codemirror/lang-cpp";
-import { yaml } from "@codemirror/lang-yaml";
 
-export function languageExtension(filePath: string): Extension[] {
+const cache = new Map<string, Promise<Extension[]>>();
+
+function getLangKey(filePath: string): string {
   const lower = filePath.toLowerCase();
   const dot = lower.lastIndexOf(".");
-  const ext = dot >= 0 ? lower.slice(dot + 1) : "";
+  return dot >= 0 ? lower.slice(dot + 1) : "";
+}
+
+function loadByExt(ext: string): Promise<Extension[]> | null {
   switch (ext) {
     case "ts":
     case "mts":
     case "cts":
-      return [javascript({ typescript: true })];
+      return import("@codemirror/lang-javascript").then((m) => [m.javascript({ typescript: true })]);
     case "tsx":
-      return [javascript({ typescript: true, jsx: true })];
+      return import("@codemirror/lang-javascript").then((m) => [m.javascript({ typescript: true, jsx: true })]);
     case "js":
     case "mjs":
     case "cjs":
-      return [javascript()];
+      return import("@codemirror/lang-javascript").then((m) => [m.javascript()]);
     case "jsx":
-      return [javascript({ jsx: true })];
+      return import("@codemirror/lang-javascript").then((m) => [m.javascript({ jsx: true })]);
     case "json":
     case "jsonc":
-      return [json()];
+      return import("@codemirror/lang-json").then((m) => [m.json()]);
     case "rs":
-      return [rust()];
+      return import("@codemirror/lang-rust").then((m) => [m.rust()]);
     case "py":
-      return [python()];
+      return import("@codemirror/lang-python").then((m) => [m.python()]);
     case "md":
     case "mdx":
-      return [markdown()];
+      return import("@codemirror/lang-markdown").then((m) => [m.markdown()]);
     case "html":
     case "htm":
     case "svg":
-      return [html()];
+      return import("@codemirror/lang-html").then((m) => [m.html()]);
     case "css":
     case "scss":
     case "less":
-      return [css()];
+      return import("@codemirror/lang-css").then((m) => [m.css()]);
     case "c":
     case "h":
     case "cpp":
     case "hpp":
     case "cc":
-      return [cpp()];
+      return import("@codemirror/lang-cpp").then((m) => [m.cpp()]);
     case "yml":
     case "yaml":
-      return [yaml()];
+      return import("@codemirror/lang-yaml").then((m) => [m.yaml()]);
     default:
-      return [];
+      return null;
   }
+}
+
+export function loadLanguageExtension(filePath: string): Promise<Extension[]> {
+  const ext = getLangKey(filePath);
+  if (!ext) return Promise.resolve([]);
+  const hit = cache.get(ext);
+  if (hit) return hit;
+  const loader = loadByExt(ext);
+  if (!loader) return Promise.resolve([]);
+  cache.set(ext, loader);
+  return loader;
 }

@@ -7,11 +7,12 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { Save, Lock, Pencil, RefreshCw, GitCommit } from "lucide-react";
 import type { GitBlameInfo } from "../types";
 import { api } from "../lib/ipc";
-import { languageExtension } from "../lib/lang";
+import { loadLanguageExtension } from "../lib/lang";
 import { blameField, formatBlameInline, formatBlameTime, setBlameEffect } from "../lib/blameExt";
 import { useAppStore } from "../store/useAppStore";
 
 const fontCompartment = new Compartment();
+const langCompartment = new Compartment();
 
 interface Props {
   gitRoot?: string;
@@ -76,7 +77,7 @@ export function CodeViewer({
         highlightSelectionMatches(),
         blameField,
         EditorState.readOnly.of(!editable || Boolean(isTruncated)),
-        ...languageExtension(filePath),
+        langCompartment.of([]),
         ...(theme === "dark" ? [oneDark] : []),
         keymap.of([
           ...defaultKeymap,
@@ -98,6 +99,11 @@ export function CodeViewer({
     });
     const view = new EditorView({ state, parent: hostRef.current });
     viewRef.current = view;
+    loadLanguageExtension(filePath).then((ext) => {
+      if (!disposed && ext.length > 0 && viewRef.current === view) {
+        view.dispatch({ effects: langCompartment.reconfigure(ext) });
+      }
+    }).catch(() => {});
     return () => { disposed = true; if (blameTimer) window.clearTimeout(blameTimer); view.destroy(); viewRef.current = null; };
   }, [gitRoot, filePath, theme, editable, isBinary, isTruncated]);
 

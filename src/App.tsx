@@ -32,13 +32,27 @@ export default function App() {
   useEffect(() => {
     setTheme(theme);
     setFontSize(fontSize);
-    api.shellProfiles().then(setProfiles).catch(() => {});
     const latest = useAppStore.getState().recentFolders[0];
+    let openedId: string | null = null;
+    let openedPath: string | null = null;
     if (latest && useAppStore.getState().workspaces.length === 0) {
       const ws = openWorkspace(latest);
-      api.watchStart(ws.id, ws.path).catch(() => {});
+      openedId = ws.id;
+      openedPath = ws.path;
     }
     setReady(true);
+    // Reveal window only after the first painted dark/light frame so Windows never flashes white.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        getCurrentWindow().show().catch(() => {});
+      });
+    });
+    // Defer non-visual probes & watcher registration past first paint.
+    const t = window.setTimeout(() => {
+      api.shellProfiles().then(setProfiles).catch(() => {});
+      if (openedId && openedPath) api.watchStart(openedId, openedPath).catch(() => {});
+    }, 60);
+    return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {

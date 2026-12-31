@@ -4,9 +4,58 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>GitCodeDesk</title>
+    <script>
+      try {
+        if (localStorage.getItem("gitcodedesk.theme") === "light") {
+          document.documentElement.classList.remove("dark");
+          document.documentElement.classList.add("light");
+        }
+      } catch {}
+    </script>
+    <style>
+      html, body, #root {
+        height: 100%;
+        margin: 0;
+        background: #0b0b0d;
+        color: #f5f5f7;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+        overflow: hidden;
+      }
+      html.light, html.light body, html.light #root {
+        background: #ffffff;
+        color: #1d1d1f;
+      }
+      @keyframes gcd-fade { from { opacity: 0.4; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+      @keyframes gcd-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+      .boot-shell { height: 100%; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box; }
+      html.light .boot-shell { border-color: rgba(0,0,0,0.12); }
+      .boot-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+      .boot-logo {
+        width: 56px; height: 56px; border-radius: 16px; background: rgba(10,132,255,0.16);
+        border: 1px solid rgba(10,132,255,0.32); display: flex; align-items: center; justify-content: center;
+        animation: gcd-fade 0.55s ease-in-out infinite alternate;
+      }
+      .boot-track { width: 120px; height: 3px; border-radius: 999px; background: rgba(255,255,255,0.10); overflow: hidden; }
+      html.light .boot-track { background: rgba(0,0,0,0.08); }
+      .boot-fill { width: 42%; height: 100%; border-radius: 999px; background: #0a84ff; animation: gcd-bar 1.1s ease-in-out infinite; }
+    </style>
   </head>
-  <body class="bg-[var(--bg-base)] text-[var(--fg-base)] overflow-hidden select-none">
-    <div id="root"></div>
+  <body class="overflow-hidden select-none">
+    <div id="root">
+      <div class="boot-shell">
+        <div class="boot-body">
+          <div class="boot-logo">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="6" y1="3" x2="6" y2="15"></line>
+              <circle cx="18" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <path d="M18 9a9 9 0 0 1-9 9"></path>
+            </svg>
+          </div>
+          <div class="boot-track"><div class="boot-fill"></div></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
